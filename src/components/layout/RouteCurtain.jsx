@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { isCaptureMode } from "../../utils/captureMode";
 
 /*
   Preloader + smooth page change (Springs-style).
@@ -62,7 +63,7 @@ function firstScreenImages() {
   });
 }
 
-export function RouteCurtain({ label = "Sleep Bonanza", color = "#1D2A4D" }) {
+export function RouteCurtain({ label = "Sleep Banaza", color = "#1D2A4D" }) {
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
   const prevPath = useRef(pathname);
@@ -80,6 +81,7 @@ export function RouteCurtain({ label = "Sleep Bonanza", color = "#1D2A4D" }) {
 
   // "Reduce motion" (Windows: animation effects off): keep the loader, skip the page-change curtain
   if (reduce && !run.intro) return null;
+  if (isCaptureMode()) return null; // screenshot mode: no loader / curtain
   return <Curtain key={run.id} intro={run.intro} label={label} color={color} reduce={reduce} />;
 }
 

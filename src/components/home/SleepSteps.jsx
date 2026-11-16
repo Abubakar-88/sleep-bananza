@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useScroll, useSpring } from "framer-motion";
 import { EASE } from "./primitives";
+import { isCaptureMode, isVeryTallWindow } from "../../utils/captureMode";
 
 /*
   "Better sleep in 4 steps" — scroll story (FIND-style).
   Desktop: the photo column stays pinned while the steps scroll past; each step swaps the photo
   with an upward mask reveal, and a progress line fills as you go.
   Phone: each step shows its own photo above the text.
+  Screenshot mode (?capture=1): all 4 steps shown at once.
   Content: WP Admin → Home Page → "Sleep steps". Empty photos use product photos from the store.
 */
 export function SleepSteps({ content, fallbackImages = [] }) {
@@ -18,6 +20,9 @@ export function SleepSteps({ content, fallbackImages = [] }) {
 
   if (!steps.length) return null;
   const photo = (i) => steps[i]?.image?.src || fallbackImages[i % Math.max(fallbackImages.length, 1)] || null;
+
+  // Screenshot mode / full-page screenshots: show all 4 steps at once (no pinned photo)
+  if (isCaptureMode() || isVeryTallWindow()) return <StaticSteps content={content} steps={steps} photo={photo} />;
 
   return (
     <section className="py-20 md:py-28">
@@ -129,5 +134,36 @@ function Step({ index, step, photo, active, onActive }) {
         </motion.div>
       </motion.div>
     </div>
+  );
+}
+
+/* All steps visible at once: photo + text rows, alternating sides (screenshot mode) */
+function StaticSteps({ content, steps, photo }) {
+  return (
+    <section className="py-20 md:py-28">
+      <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8">
+        <div className="text-center max-w-2xl mx-auto mb-14 md:mb-20">
+          {content.eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5B6478]">{content.eyebrow}</p>}
+          {content.title && <h2 className="mt-3 font-serif text-4xl md:text-5xl text-[#1D2A4D] leading-tight">{content.title}</h2>}
+        </div>
+        <div className="space-y-14 md:space-y-20">
+          {steps.map((s, i) => (
+            <div key={i} className="grid md:grid-cols-2 gap-8 md:gap-16 items-center">
+              <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#ECE7E0] ${i % 2 ? "md:order-2" : ""}`}>
+                {photo(i) && <img src={photo(i)} alt="" className="w-full h-full object-cover" />}
+                <span className="absolute left-5 bottom-4 font-serif text-white text-5xl drop-shadow-[0_2px_20px_rgba(0,0,0,.35)]">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5B6478]">Step {i + 1}</p>
+                <h3 className="mt-3 font-serif text-3xl md:text-5xl text-[#1D2A4D] leading-tight">{s.title}</h3>
+                {s.text && <p className="mt-5 text-[15px] md:text-lg leading-relaxed text-[#5B6478] max-w-md whitespace-pre-line">{s.text}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
