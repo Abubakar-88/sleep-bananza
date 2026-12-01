@@ -8,7 +8,7 @@ import { RouteCurtain } from './components/layout/RouteCurtain'
 import ComingSoon from './components/ComingSoon'
 
 // এখানে আপনার WordPress সাইটের URL দিন (শেষে / ছাড়া)
-const WP_URL = import.meta.env.VITE_WP_URL || 'https://আপনার-সাইট'
+const WP_URL = import.meta.env.VITE_WP_URL || 'https://sleepbonanza.com'
 
 // Coming Soon সুইচ অন থাকলে শুধু Coming Soon পেজ দেখাবে
 function ComingSoonGate({ children }) {
