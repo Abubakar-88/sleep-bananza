@@ -763,9 +763,13 @@ function Banner({ image, title }) {
 /* ================================================================ */
 
 function LookBook({ images }) {
-  if (!images.length) return null;
-  const pics = Array.from({ length: 8 }, (_, k) => images[k % images.length]);
-  const cols = [0, 1, 2, 3].map((k) => [pics[k * 2], pics[k * 2 + 1]]);
+  // each photo once (no repeats), at most 8
+  const seen = new Set();
+  const pics = images.filter((img) => img?.src && !seen.has(img.src) && seen.add(img.src)).slice(0, 8);
+  if (!pics.length) return null;
+  // 8 photos → 4 columns, 6 → 3, 4 → 2 … so every column gets two photos and the bottoms line up
+  const n = pics.length >= 8 ? 4 : pics.length >= 6 ? 3 : pics.length >= 4 ? 2 : pics.length;
+  const cols = Array.from({ length: n }, (_, k) => pics.filter((_, j) => j % n === k).slice(0, 2));
   return (
     <section style={{ paddingInline: PAD, paddingBlock: "120px 110px" }}>
       <SectionHead title="The look book">
