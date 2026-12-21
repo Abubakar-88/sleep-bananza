@@ -6,7 +6,7 @@ import { isCaptureMode } from "../../utils/captureMode";
 /*
   Preloader + smooth page change (Springs-style).
   - First visit: the brand name appears letter by letter, then fills left → right like a loading bar
-    while the page loads. When the page is ready the navy curtain lifts with a soft curved edge.
+    while the page loads. When the page is ready the warm cocoa curtain lifts with a soft curved edge.
   - Every route change: the curtain covers the screen, the page is swapped and scrolled to top,
     then the curtain lifts. Filter / sort changes (?query) don't trigger it.
   Put <RouteCurtain /> once inside <BrowserRouter> (e.g. in your Layout, next to <Header />).
@@ -15,6 +15,11 @@ import { isCaptureMode } from "../../utils/captureMode";
   (max 10 s). markPageReady() (called by Home) lets it finish a bit sooner on the home page.
 */
 const EASE = [0.76, 0, 0.24, 1];
+
+/* Warm palette (same as the landing page) — no blue */
+const CURTAIN = "#3B2A21"; // cocoa
+const CREAM = "#F2ECE4";
+const cream = (a) => `rgba(242, 236, 228, ${a})`;
 
 let pageReady = false;
 export function markPageReady() {
@@ -63,7 +68,7 @@ function firstScreenImages() {
   });
 }
 
-export function RouteCurtain({ label = "Sleep Banaza", color = "#1D2A4D" }) {
+export function RouteCurtain({ label = "Sleep Bonanza", color = CURTAIN }) {
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
   const prevPath = useRef(pathname);
@@ -125,7 +130,8 @@ function Curtain({ intro, label, color, reduce }) {
         <WordLoader label={label} lifting={lift} onReady={() => setLift(true)} />
       ) : (
         <motion.span
-          className="absolute inset-0 flex items-center justify-center font-serif text-white text-3xl md:text-5xl tracking-tight"
+          className="absolute inset-0 flex items-center justify-center font-serif text-3xl md:text-5xl tracking-tight"
+          style={{ color: CREAM }}
           initial={{ opacity: 1 }}
           animate={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.6, delay: hold, ease: "easeOut" }}
@@ -140,7 +146,8 @@ function Curtain({ intro, label, color, reduce }) {
 /* The brand name fills from left to right as the site loads. */
 function WordLoader({ label, lifting, onReady }) {
   const progress = useMotionValue(0);
-  const clip = useTransform(progress, (p) => `inset(0 ${100 - p * 100}% 0 0)`);
+  // negative top/bottom so letters like "p" and "g" are not cut off
+  const clip = useTransform(progress, (p) => `inset(-30% ${100 - p * 100}% -30% 0)`);
   const percent = useTransform(progress, (p) => `${Math.round(p * 100)}%`);
   const letters = Array.from(label);
 
@@ -193,8 +200,8 @@ function WordLoader({ label, lifting, onReady }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const word = (cls) => (
-    <span className={`block whitespace-pre ${cls}`}>
+  const word = (color) => (
+    <span className="block whitespace-pre" style={{ color }}>
       {letters.map((ch, i) => (
         <motion.span
           key={i}
@@ -211,20 +218,22 @@ function WordLoader({ label, lifting, onReady }) {
 
   return (
     <motion.div
-      className="absolute inset-0 flex flex-col items-center justify-center text-white select-none"
+      className="absolute inset-0 flex flex-col items-center justify-center select-none"
+      style={{ color: CREAM }}
       animate={lifting ? { opacity: 0, y: -30 } : { opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: "easeOut" }}
     >
       <div className="relative font-serif text-4xl sm:text-6xl md:text-7xl tracking-tight leading-none">
         {/* empty (outline-like) word */}
-        {word("text-white/15")}
+        {word(cream(0.15))}
         {/* filled word, revealed left → right by the progress */}
         <motion.div className="absolute inset-0" style={{ clipPath: clip }} aria-hidden>
-          {word("text-white")}
+          {word(CREAM)}
         </motion.div>
       </div>
       <motion.span
-        className="mt-6 text-[11px] tracking-[0.35em] text-white/50 tabular-nums"
+        className="mt-6 text-[11px] tracking-[0.35em] tabular-nums"
+        style={{ color: cream(0.5) }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}

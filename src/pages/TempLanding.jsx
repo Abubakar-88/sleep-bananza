@@ -207,9 +207,13 @@ function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, .
 /** A real photo that fills its box. No photo = plain warm block. image.focus = [x%, y%] from WP Admin */
 function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, className = "", fit = "cover" }) {
   if (!has(image)) return <span className="ss-empty" aria-hidden="true" />;
-  // "Image position" chosen in WP Admin (the part that must stay visible) wins over the default
-  if (Array.isArray(image.focus) && image.focus.length === 2) position = `${image.focus[0]}% ${image.focus[1]}%`;
-  return (
+  // "Image position" chosen in WP Admin (the part that must stay visible) wins over the default.
+  // With object-position x% y%, the image's x%/y% point sits exactly at the box's x%/y% point,
+  // so zooming around that same spot keeps the chosen point in place.
+  const focus = Array.isArray(image.focus) && image.focus.length === 2 ? image.focus : null;
+  if (focus) position = `${focus[0]}% ${focus[1]}%`;
+  const zoom = image.zoom > 1 ? Math.min(3, image.zoom) : 1;
+  const img = (
     <img
       src={image.src}
       srcSet={image.srcset || undefined}
@@ -221,13 +225,21 @@ function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, cl
       style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: fit, objectPosition: position }}
     />
   );
+  if (zoom === 1) return img;
+  return (
+    <span className="absolute inset-0 block" style={{ transform: `scale(${zoom})`, transformOrigin: position }}>
+      {img}
+    </span>
+  );
 }
 
-/** Photo inside a box, drifting slower than the page */
+/** Photo inside a box, drifting slower than the page.
+    A photo with a chosen point (or zoom) stays still, so that point is always inside the box. */
 function ParallaxPhoto({ image, speed = 0.12, sizes, position }) {
-  const ref = useParallax(speed);
+  const pinned = has(image) && (Array.isArray(image.focus) || image.zoom > 1);
+  const ref = useParallax(pinned ? 0 : speed);
   return (
-    <div ref={ref} style={{ position: "absolute", left: 0, right: 0, top: "-12%", height: "124%" }}>
+    <div ref={ref} style={pinned ? { position: "absolute", inset: 0 } : { position: "absolute", left: 0, right: 0, top: "-12%", height: "124%" }}>
       <Photo image={image} sizes={sizes} position={position} />
     </div>
   );
