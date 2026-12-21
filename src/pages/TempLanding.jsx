@@ -2,40 +2,94 @@ import { useEffect, useRef, useState } from "react";
 import { markPageReady } from "../components/layout/RouteCurtain";
 
 /**
- * Temporary landing page — editorial / luxury style (no Coming Soon, no countdown).
- * Content = WP Admin → Home Page → "Temporary Landing Page"  (REST: /wp-json/sleepstore/v1/home → landing)
- * Sections: Hero (with email form) · Marquee · Parallax "Home Living Decor" · Email sign-up · Footer
+ * Temporary landing page — "The Luxury Bedroom Suite"
+ * Parallax, premium-theme style layout in a warm palette (no blue).
+ * Main focus: one luxury bedroom suite that brings together every Home Living Decor segment:
+ * Luxury Bedding · Window Curtains · Decor, Sculpture & Wall Art · Lighting · Furnishings · Rugs
+ *
+ * All text and photos come from WP Admin → Home Page → "Temporary Landing Page"
+ * (REST: /wp-json/sleepstore/v1/home → landing). Only real photos are used: an empty photo slot
+ * shows a plain warm colour block, never an illustration.
  */
 
 // Your WordPress address — same as in App.jsx
 const WP_URL = (import.meta.env.VITE_WP_URL || "https://sleepbonanza.com").replace(/\/$/, "");
 
-const INK = "#14182B";
-const CREAM = "#F4EEE6";
-const GOLD = "#C8A97E";
-const SERIF = "'Cormorant Garamond', 'Playfair Display', Georgia, serif";
-const SANS = "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif";
+/* Warm palette */
+const C = {
+  bg: "#F2ECE4",
+  paper: "#FAF6F0",
+  sand: "#E6DACB",
+  ink: "#2E2520",
+  muted: "#74675C",
+  blush: "#E8C9B6",
+  terra: "#A65F3E",
+  cocoa: "#3B2A21",
+  cream: "#F2ECE4",
+  dim: "#C2B2A3",
+};
+const FONT = "'Urbanist', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const PAD = "clamp(20px,5.55vw,80px)";
 
 const DEFAULTS = {
-  heroEyebrow: "Sleep Bonanza",
-  heroTitle: "Rest beautifully, live beautifully",
-  heroText: "Bedding, lighting and home decor chosen for calmer evenings and better nights.",
-  heroCtaLabel: "Explore the collection",
+  heroEyebrow: "Home Living Decor",
+  heroTitle: "The luxury bedroom suite.",
+  heroText: "Bedding, curtains, art, lighting, furnishings and rugs, layered into one warm and restful room.",
+  heroCtaLabel: "Explore the suite",
+  introText: "Soft linen, golden light and natural textures. Six collections come together in one luxury bedroom suite, and every piece is chosen to feel like it belongs.",
   parallaxEyebrow: "Home Living Decor",
-  parallaxTitle: "Pieces that make a house feel like home",
-  parallaxText: "Soft textures, warm light and quiet colours, curated for bedrooms and living spaces you love coming back to.",
+  parallaxTitle: "Warmth, layered room by room",
+  parallaxText: "Earthy tones, rich textures and quiet details, gathered for slower evenings.",
+  bannerTitle: "A warmer home starts in one room.",
   signupTitle: "Join the private list",
-  signupText: "New arrivals, early access and members-only offers, straight to your inbox.",
-  signupButton: "Join",
+  signupText: "New arrivals and members-only offers from every corner of the suite, straight to your inbox.",
+  signupButton: "Sign up",
   footerText: `© ${new Date().getFullYear()} Sleep Bonanza. All rights reserved.`,
 };
 
-const MARQUEE = ["Home Living Decor", "Bedroom", "Lighting", "Soft Textures", "Living Room", "Calm Evenings"];
+const SLIDE_CAPTIONS = [
+  ["The bedroom suite", "Bedding · Lighting · Decor"],
+  ["Layered bedding", "Luxury Bedding"],
+  ["The quiet corner", "Furnishings & Lighting"],
+];
+
+const SEGMENTS = [
+  { id: "bedding", nav: "Bedding", title: "Luxury Bedding", text: "Linens, duvets, pillows" },
+  { id: "curtains", nav: "Curtains", title: "Window Curtains", text: "Drapes and soft sheers" },
+  { id: "decor", nav: "Decor & Art", title: "Decor, Sculpture & Wall Art", text: "Art, sculpture, objects" },
+  { id: "lighting", nav: "Lighting", title: "Lighting", text: "Table and floor lamps" },
+  { id: "furnishings", nav: "Furnishings", title: "Furnishings", text: "Bedside tables, benches, chairs" },
+  { id: "rugs", nav: "Rugs", title: "Rugs", text: "Warm tones, rich textures" },
+];
+
+const has = (img) => !!img?.src;
 
 export function TempLanding({ content }) {
   const c = content || {};
   const t = (k) => (typeof c[k] === "string" && c[k].trim()) || DEFAULTS[k];
-  const brand = t("heroEyebrow");
+
+  const segments = SEGMENTS.map((d, i) => {
+    const s = (c.segments || [])[i] || {};
+    return {
+      ...d,
+      n: String(i + 1).padStart(2, "0"),
+      title: (s.title || "").trim() || d.title,
+      text: (s.text || "").trim() || d.text,
+      image: has(s.image) ? s.image : null,
+      pin: Array.isArray(s.pin) ? s.pin : null,
+    };
+  });
+
+  const captions = String(c.slideCaptions || "")
+    .split(/\r?\n/)
+    .map((l) => l.split("|").map((x) => x.trim()))
+    .filter((p) => p[0]);
+  const slides = [c.heroImage, c.heroImage2, c.heroImage3]
+    .map((img, i) => (has(img) ? { image: img, pins: i === 0, caption: captions[i] || SLIDE_CAPTIONS[i] } : null))
+    .filter(Boolean);
+
+  const lookbook = (c.lookbook || []).filter(has);
+  const gallery = lookbook.length ? lookbook : segments.map((s) => s.image).filter(Boolean);
 
   useEffect(() => {
     markPageReady(); // let the preloader finish
@@ -43,46 +97,46 @@ export function TempLanding({ content }) {
       const l = document.createElement("link");
       l.id = "ss-landing-fonts";
       l.rel = "stylesheet";
-      l.href =
-        "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@400;500;600&display=swap";
+      l.href = "https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap";
       document.head.appendChild(l);
     }
   }, []);
 
-  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-
   return (
-    <div className="ss-landing min-h-screen" style={{ background: CREAM, color: INK, fontFamily: SANS, overflowX: "clip" }}>
+    <div className="ss-landing" style={{ position: "relative", fontFamily: FONT, color: C.ink, background: C.bg, WebkitFontSmoothing: "antialiased", overflowX: "clip" }}>
       <style>{CSS}</style>
 
-      <Header logo={c.logo} brand={brand} email={c.contactEmail} />
+      <Header email={c.contactEmail} segments={segments} feature={segments[3]} />
 
-      <Hero
-        image={c.heroImage}
-        eyebrow={brand}
-        title={t("heroTitle")}
-        text={t("heroText")}
-        cta={t("heroCtaLabel")}
-        onCta={() => scrollTo("decor")}
+      <HeroTitle title={t("heroTitle")} text={t("heroText")} />
+      <Slideshow slides={slides} segments={segments} />
+
+      <main>
+        <Intro text={t("introText")} cta={t("heroCtaLabel")} />
+        <Suite segments={segments} email={c.contactEmail} />
+        <Duo
+          signupTitle={t("signupTitle")}
+          signupText={t("signupText")}
+          eyebrow={t("parallaxEyebrow")}
+          title={t("parallaxTitle")}
+          text={t("parallaxText")}
+          image={has(c.parallaxImage) ? c.parallaxImage : segments[3].image}
+        />
+        <Marquee words={segments.map((s) => s.nav)} />
+        <Banner image={has(c.bannerImage) ? c.bannerImage : slides[0]?.image} title={t("bannerTitle")} />
+        <LookBook images={gallery} />
+      </main>
+
+      <Footer
+        images={gallery}
+        email={c.contactEmail}
+        phone={c.contactPhone}
+        line={t("footerText")}
+        segments={segments}
         signupTitle={t("signupTitle")}
-        signupButton={t("signupButton")}
+        signupText={t("signupText")}
+        button={t("signupButton")}
       />
-
-      <Marquee />
-
-      <Decor
-        image={c.parallaxImage}
-        photos={c.parallaxPhotos || []}
-        eyebrow={t("parallaxEyebrow")}
-        title={t("parallaxTitle")}
-        text={t("parallaxText")}
-        brand={brand}
-        onCta={() => scrollTo("signup")}
-      />
-
-      <Signup title={t("signupTitle")} text={t("signupText")} button={t("signupButton")} />
-
-      <Footer logo={c.logo} brand={brand} text={t("heroText")} email={c.contactEmail} phone={c.contactPhone} line={t("footerText")} />
     </div>
   );
 }
@@ -91,11 +145,11 @@ export function TempLanding({ content }) {
 /* Helpers                                                           */
 /* ================================================================ */
 
-const reduceMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const scrollToId = (id) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
 
-/** Moves an element relative to its parent while scrolling. speed > 0 = slower than page, < 0 = faster */
-function useParallax(speed, axis = "y") {
+/** Moves an element relative to its parent while scrolling. speed > 0 = slower than the page */
+function useParallax(speed) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -107,7 +161,7 @@ function useParallax(speed, axis = "y") {
       const r = box.getBoundingClientRect();
       if (r.bottom < -200 || r.top > window.innerHeight + 200) return;
       const d = -(r.top + r.height / 2 - window.innerHeight / 2) * speed;
-      el.style.transform = axis === "x" ? `translate3d(${d.toFixed(1)}px,0,0)` : `translate3d(0,${d.toFixed(1)}px,0)`;
+      el.style.transform = `translate3d(0,${d.toFixed(1)}px,0)`;
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -120,20 +174,17 @@ function useParallax(speed, axis = "y") {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [speed, axis]);
+  }, [speed]);
   return ref;
 }
 
-/** Fade-up when the element scrolls into view */
-function useReveal() {
+/** Fade-up when scrolled into view */
+function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, ...rest }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduceMotion() || !("IntersectionObserver" in window)) {
-      el.classList.add("is-in");
-      return;
-    }
+    if (reduceMotion() || !("IntersectionObserver" in window)) return el.classList.add("is-in");
     const io = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
@@ -141,16 +192,11 @@ function useReveal() {
           io.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.12 }
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return ref;
-}
-
-function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, ...rest }) {
-  const ref = useReveal();
   return (
     <Tag ref={ref} className={`ss-rv ${className}`} style={{ ...style, transitionDelay: `${delay}ms` }} {...rest}>
       {children}
@@ -158,9 +204,9 @@ function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, .
   );
 }
 
-/** Image that always fills its box (ignores global img CSS) */
-function Fill({ image, sizes = "100vw", eager = false, className = "" }) {
-  if (!image?.src) return null;
+/** A real photo that fills its box. No photo = plain warm block. */
+function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, className = "" }) {
+  if (!has(image)) return <span className="ss-empty" aria-hidden="true" />;
   return (
     <img
       src={image.src}
@@ -170,374 +216,567 @@ function Fill({ image, sizes = "100vw", eager = false, className = "" }) {
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       className={className}
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover" }}
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", objectPosition: position }}
     />
   );
 }
 
-/** "Rest beautifully, live beautifully" → last word in gold italic */
-function Headline({ text, accent = GOLD }) {
-  const words = text.trim().split(/\s+/);
-  const last = words.pop();
+/** Photo inside a box, drifting slower than the page */
+function ParallaxPhoto({ image, speed = 0.12, sizes, position }) {
+  const ref = useParallax(speed);
+  return (
+    <div ref={ref} style={{ position: "absolute", left: 0, right: 0, top: "-12%", height: "124%" }}>
+      <Photo image={image} sizes={sizes} position={position} />
+    </div>
+  );
+}
+
+const Icon = {
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  menu: <path d="M4 9h16M4 15h16" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  mail: (
+    <>
+      <rect x="3.5" y="6" width="17" height="12" rx="1.5" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+};
+function Svg({ d, size = 22 }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {d}
+    </svg>
+  );
+}
+
+function Pill({ children, onClick, href, dark = true, light }) {
+  const style = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 52,
+    padding: "0 26px",
+    borderRadius: 26,
+    background: light ? C.cream : dark ? C.ink : "transparent",
+    color: light ? C.ink : dark ? C.cream : C.ink,
+    border: dark || light ? 0 : `1px solid ${C.ink}`,
+    fontSize: 17,
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+  };
+  const inner = (
+    <>
+      {children}
+      <Svg d={Icon.arrow} />
+    </>
+  );
+  return href ? (
+    <a href={href} className="ss-pill" style={style}>{inner}</a>
+  ) : (
+    <button type="button" onClick={onClick} className="ss-pill" style={style}>{inner}</button>
+  );
+}
+
+function SectionHead({ title, children }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-5 pb-11">
+      <Reveal as="h2" className="m-0 text-[clamp(38px,4.6vw,66px)] font-semibold leading-[1.02] tracking-[-0.025em]">
+        {title}
+      </Reveal>
+      {children}
+    </div>
+  );
+}
+
+function TextLink({ children, onClick, href }) {
+  const cls = "ss-textlink inline-flex min-h-[44px] items-center gap-2.5 text-[17px] font-semibold";
+  return href ? (
+    <a href={href} className={cls}>{children}<Svg d={Icon.arrow} /></a>
+  ) : (
+    <button type="button" onClick={onClick} className={cls}>{children}<Svg d={Icon.arrow} /></button>
+  );
+}
+
+/* ================================================================ */
+/* Header + menu                                                     */
+/* ================================================================ */
+
+function Header({ email, segments, feature }) {
+  const [open, setOpen] = useState(false);
+  const go = (id) => {
+    setOpen(false);
+    scrollToId(id);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <>
-      {words.join(" ")}{" "}
-      <em style={{ color: accent, fontStyle: "italic", fontWeight: 300 }}>{last}</em>
+      <header className="relative z-20 flex h-[88px] items-center justify-between gap-6" style={{ paddingInline: PAD }}>
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="whitespace-nowrap text-[25px] font-bold tracking-[-0.03em]">
+          Sleep Bonanza
+        </button>
+        <nav aria-label="The suite" className="hidden items-center gap-8 text-[17px] font-medium xl:flex">
+          {segments.map((s) => (
+            <button key={s.id} type="button" onClick={() => go(`seg-${s.id}`)} className="ss-textlink">
+              {s.nav}
+            </button>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          {email && (
+            <a href={`mailto:${email}`} aria-label="Email us" className="ss-textlink hidden h-11 items-center gap-2 px-2 text-[16px] font-semibold sm:flex">
+              <Svg d={Icon.mail} />
+              Contact
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+            className="grid h-12 w-12 place-items-center rounded-full"
+            style={{ background: C.sand }}
+          >
+            <Svg d={open ? Icon.close : Icon.menu} />
+          </button>
+        </div>
+      </header>
+
+      {open && (
+        <div className="ss-drop absolute inset-x-0 top-[88px] z-30" style={{ background: C.paper, paddingInline: PAD, paddingBlock: "52px 60px", boxShadow: "0 40px 60px -40px rgba(46,37,32,.45)" }}>
+          <div className="grid gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <div className="text-[15px] font-semibold" style={{ color: C.muted }}>The suite</div>
+              <div className="mt-4 flex flex-col">
+                {segments.map((s) => (
+                  <button key={s.id} type="button" onClick={() => go(`seg-${s.id}`)} className="ss-textlink py-1.5 text-left text-[26px] leading-[1.3]">
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="lg:col-span-3">
+              <div className="text-[15px] font-semibold" style={{ color: C.muted }}>Stay in touch</div>
+              <div className="mt-4 flex flex-col gap-2 text-[18px]">
+                <button type="button" onClick={() => go("signup")} className="ss-textlink py-1.5 text-left">Join the private list</button>
+                {email && <a href={`mailto:${email}`} className="ss-textlink py-1.5">{email}</a>}
+              </div>
+            </div>
+            {has(feature.image) && (
+              <button type="button" onClick={() => go(`seg-${feature.id}`)} className="ss-zoom flex flex-col gap-3.5 text-left lg:col-span-4">
+                <span className="relative block h-[300px] overflow-hidden">
+                  <Photo image={feature.image} sizes="33vw" />
+                </span>
+                <span className="text-[22px] font-semibold">{feature.title}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
-function Logo({ logo, brand, light = true, size = 40 }) {
+/* ================================================================ */
+/* Hero: big title + slideshow of the bedroom suite (with segment points) */
+/* ================================================================ */
+
+function HeroTitle({ title, text }) {
+  const words = title.trim().split(/\s+/);
+  const cut = Math.max(1, Math.floor(words.length / 2));
   return (
-    <span className="flex items-center gap-3 min-w-0">
-      <span
-        className="relative shrink-0 overflow-hidden rounded-full bg-white"
-        style={{ width: size, height: size, boxShadow: "0 0 0 1px rgba(20,24,43,.08)" }}
-      >
-        {logo?.src ? (
-          <img
-            src={logo.src}
-            alt={logo.alt || brand}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover" }}
-          />
-        ) : (
-          <span className="absolute inset-0 grid place-items-center text-lg" style={{ fontFamily: SERIF, color: INK }}>
-            {brand.charAt(0)}
+    <section aria-label="Intro" className="relative" style={{ paddingInline: PAD }}>
+      <div className="relative z-[2] pt-6">
+        <h1 className="m-0 text-[clamp(54px,11.1vw,160px)] font-semibold leading-[0.9] tracking-[-0.045em]">
+          <span className="ss-rise block">{words.slice(0, cut).join(" ")}</span>
+          <span className="ss-rise ss-l2 block whitespace-nowrap" style={{ marginBottom: "-.42em" }}>
+            {words.slice(cut).join(" ")}
           </span>
-        )}
-      </span>
-      <span
-        className="truncate text-[13px] font-semibold uppercase tracking-[0.28em]"
-        style={{ color: light ? "#fff" : INK }}
-      >
-        {brand}
-      </span>
-    </span>
+        </h1>
+      </div>
+      <p className="m-0 mt-6 max-w-[300px] text-[19px] leading-[1.4] lg:absolute lg:top-11 lg:mt-0 lg:w-[290px]" style={{ right: PAD }}>
+        {text}
+      </p>
+    </section>
   );
 }
 
-/* ================================================================ */
-/* Sections                                                          */
-/* ================================================================ */
+function Slideshow({ slides, segments }) {
+  const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false);
+  const [pin, setPin] = useState(null);
+  const n = slides.length;
 
-function Header({ logo, brand, email }) {
-  const [solid, setSolid] = useState(false);
   useEffect(() => {
-    const on = () => setSolid(window.scrollY > window.innerHeight * 0.75);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
+    if (n < 2 || hold || reduceMotion()) return;
+    const id = setInterval(() => setI((x) => (x + 1) % n), 6500);
+    return () => clearInterval(id);
+  }, [n, hold]);
+
+  const go = (d) => setI((x) => (x + d + n) % n);
+  const cur = slides[i];
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-4 md:px-8 pt-4 md:pt-5">
-      <div
-        className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 rounded-full border py-2 pl-2 pr-2 transition-all duration-500"
-        style={{
-          background: solid ? "rgba(20,24,43,.88)" : "rgba(255,255,255,.08)",
-          borderColor: "rgba(255,255,255,.16)",
-          backdropFilter: "blur(18px) saturate(140%)",
-          WebkitBackdropFilter: "blur(18px) saturate(140%)",
-        }}
-      >
-        <Logo logo={logo} brand={brand} />
-        <div className="flex items-center gap-5">
-          {email && (
-            <a href={`mailto:${email}`} className="hidden md:inline text-[13px] text-white/75 hover:text-white transition">
-              {email}
-            </a>
-          )}
-          {email && (
-            <a
-              href={`mailto:${email}`}
-              className="rounded-full px-5 py-2.5 text-[13px] font-semibold transition hover:opacity-90"
-              style={{ background: GOLD, color: INK }}
-            >
-              Contact
-            </a>
-          )}
+    <div
+      className="relative overflow-hidden"
+      style={{ height: "clamp(480px,41vw,900px)", background: C.sand }}
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+    >
+      {slides.map((s, k) => (
+        <div key={k} className="absolute inset-0 transition-opacity duration-[1200ms]" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
+          <div className="ss-ken absolute inset-0">
+            <Photo image={s.image} eager={k === 0} position="50% 60%" />
+            {s.pins && <Pins image={s.image} segments={segments} active={pin} setActive={setPin} visible={k === i} />}
+          </div>
         </div>
-      </div>
-    </header>
+      ))}
+
+      {n > 1 && (
+        <div className="absolute bottom-[-1px] left-0 z-10 flex items-center gap-3.5 py-[18px] pr-7" style={{ background: C.bg, paddingLeft: PAD }}>
+          <button type="button" aria-label="Previous slide" onClick={() => go(-1)} className="ss-circle grid h-[52px] w-[52px] place-items-center rounded-full border" style={{ borderColor: C.ink }}>
+            <Svg d={Icon.back} />
+          </button>
+          <button type="button" aria-label="Next slide" onClick={() => go(1)} className="ss-circle grid h-[52px] w-[52px] place-items-center rounded-full border" style={{ borderColor: C.ink }}>
+            <Svg d={Icon.arrow} />
+          </button>
+          <span className="whitespace-nowrap pl-2 text-[17px] font-semibold">
+            {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+          </span>
+        </div>
+      )}
+
+      {cur && (
+        <button
+          type="button"
+          onClick={() => scrollToId("suite")}
+          className="absolute bottom-8 z-10 hidden w-[240px] flex-col gap-1 px-[22px] py-5 text-left md:flex"
+          style={{ right: PAD, background: C.paper }}
+        >
+          <span key={i} className="ss-fade text-[19px] font-semibold leading-[1.2]">{cur.caption[0]}</span>
+          <span className="text-[16px]" style={{ color: C.muted }}>{cur.caption[1] || ""}</span>
+        </button>
+      )}
+    </div>
   );
 }
 
-function Hero({ image, eyebrow, title, text, cta, onCta, signupTitle, signupButton }) {
-  const layer = useParallax(0.18);
+/** Numbered points on the suite photo: each one is a store segment */
+function Pins({ image, segments, active, setActive, visible }) {
+  const ref = useRef(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const iw = image.width || 1600;
+  const ih = image.height || 1000;
+  const s = size.w ? Math.max(size.w / iw, size.h / ih) : 0;
+
   return (
-    <section className="relative flex min-h-[640px] items-end overflow-hidden" style={{ height: "100svh", background: INK }}>
-      <div ref={layer} className="absolute inset-x-0 will-change-transform" style={{ top: "-12%", height: "124%" }}>
-        <div className="ss-kenburns absolute inset-0">
-          {image?.src ? (
-            <Fill image={image} eager />
-          ) : (
-            <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 70% 20%, #3A4466 0%, #14182B 60%)" }} />
-          )}
-        </div>
-      </div>
-      <div
-        className="absolute inset-0"
-        style={{ background: "linear-gradient(180deg, rgba(14,18,32,.55) 0%, rgba(14,18,32,.15) 35%, rgba(14,18,32,.55) 65%, rgba(14,18,32,.95) 100%)" }}
-      />
-
-      <div className="relative z-10 mx-auto grid w-full max-w-[1400px] gap-10 px-5 pb-12 md:px-8 md:pb-16 lg:grid-cols-12 lg:items-end">
-        <div className="lg:col-span-7 text-white">
-          <Reveal className="flex items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.35em] text-white/70">
-            <span className="h-px w-10" style={{ background: GOLD }} />
-            {eyebrow}
-          </Reveal>
-          <Reveal
-            as="h1"
-            delay={120}
-            className="mt-6 text-[52px] leading-[0.95] sm:text-[72px] lg:text-[104px]"
-            style={{ fontFamily: SERIF, fontWeight: 300, letterSpacing: "-0.01em" }}
-          >
-            <Headline text={title} />
-          </Reveal>
-          <Reveal delay={240} className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-5">
-            <p className="max-w-md text-[15px] leading-relaxed text-white/75">{text}</p>
+    <div ref={ref} className="absolute inset-0">
+      {s > 0 &&
+        segments.map((seg) => {
+          if (!seg.pin) return null;
+          const left = (size.w - iw * s) / 2 + (seg.pin[0] / 100) * iw * s;
+          const top = (size.h - ih * s) * 0.6 + (seg.pin[1] / 100) * ih * s; // matches objectPosition 50% 60%
+          const on = active === seg.id;
+          return (
             <button
+              key={seg.id}
               type="button"
-              onClick={onCta}
-              className="group inline-flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.2em] text-white"
+              tabIndex={visible ? 0 : -1}
+              onClick={() => scrollToId(`seg-${seg.id}`)}
+              onMouseEnter={() => setActive(seg.id)}
+              onMouseLeave={() => setActive(null)}
+              onFocus={() => setActive(seg.id)}
+              onBlur={() => setActive(null)}
+              className="absolute -translate-x-1/2 -translate-y-1/2"
+              style={{ left, top }}
+              aria-label={seg.title}
             >
-              <span className="grid h-12 w-12 place-items-center rounded-full border border-white/30 transition group-hover:border-transparent group-hover:bg-white group-hover:text-[#14182B]">
-                ↓
+              <span className="ss-ring" />
+              <span className="relative grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold" style={{ background: C.paper, color: C.ink, boxShadow: "0 8px 24px -8px rgba(46,37,32,.6)" }}>
+                {seg.n}
               </span>
-              {cta}
+              <span
+                className="pointer-events-none absolute left-1/2 top-full mt-3 whitespace-nowrap px-3.5 py-2 text-[14px] font-semibold transition-all duration-300"
+                style={{ background: C.ink, color: C.cream, opacity: on ? 1 : 0, transform: `translate(-50%, ${on ? 0 : -6}px)` }}
+              >
+                {seg.title}
+              </span>
             </button>
-          </Reveal>
-        </div>
+          );
+        })}
+    </div>
+  );
+}
 
-        <Reveal delay={360} className="lg:col-span-5 lg:justify-self-end w-full max-w-[460px]">
-          <div
-            className="rounded-[28px] border p-6 md:p-7 text-white"
-            style={{
-              background: "rgba(255,255,255,.08)",
-              borderColor: "rgba(255,255,255,.16)",
-              backdropFilter: "blur(22px) saturate(140%)",
-              WebkitBackdropFilter: "blur(22px) saturate(140%)",
-            }}
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em]" style={{ color: GOLD }}>
-              Members first
-            </p>
-            <p className="mt-2 text-[28px] leading-tight" style={{ fontFamily: SERIF, fontWeight: 400 }}>
-              {signupTitle}
-            </p>
-            <EmailForm variant="glass" button={signupButton} id="hero-email" />
+/* ================================================================ */
+/* Intro sentence                                                    */
+/* ================================================================ */
+
+function Intro({ text, cta }) {
+  return (
+    <section className="grid gap-x-6 gap-y-8 lg:grid-cols-12" style={{ paddingInline: PAD, paddingBlock: "115px 105px" }}>
+      <Reveal as="p" className="m-0 text-[clamp(28px,3.35vw,48px)] font-medium leading-[1.16] tracking-[-0.02em] lg:col-span-9" style={{ textWrap: "pretty" }}>
+        {text}
+      </Reveal>
+      <div className="flex items-end lg:col-span-3 lg:justify-end">
+        <TextLink onClick={() => scrollToId("suite")}>{cta}</TextLink>
+      </div>
+    </section>
+  );
+}
+
+/* ================================================================ */
+/* Inside the suite — the 6 segments                                 */
+/* ================================================================ */
+
+const SUITE_LAYOUT = [
+  { span: "lg:col-span-8", h: "lg:h-[600px]", pos: "50% 70%" },
+  { span: "lg:col-span-4", h: "lg:h-[600px]", pos: "40% 50%" },
+  { span: "lg:col-span-4", h: "lg:h-[440px]", pos: "50% 50%" },
+  { span: "lg:col-span-4", h: "lg:h-[440px]", pos: "50% 55%" },
+  { span: "lg:col-span-4", h: "lg:h-[440px]", pos: "50% 60%" },
+  { span: "lg:col-span-8", h: "lg:h-[500px]", pos: "50% 70%" },
+];
+
+function Suite({ segments, email }) {
+  return (
+    <section id="suite" className="scroll-mt-6" style={{ paddingInline: PAD }}>
+      <SectionHead title="Inside the suite">
+        <TextLink onClick={() => scrollToId("signup")}>Join the private list</TextLink>
+      </SectionHead>
+      <div className="grid gap-x-6 gap-y-14 lg:grid-cols-12">
+        {segments.map((s, i) => (
+          <Reveal key={s.id} delay={(i % 3) * 90} className={SUITE_LAYOUT[i].span}>
+            <a
+              id={`seg-${s.id}`}
+              href={email ? `mailto:${email}?subject=${encodeURIComponent(s.title)}` : "#signup"}
+              onClick={email ? undefined : (e) => (e.preventDefault(), scrollToId("signup"))}
+              className="ss-zoom flex scroll-mt-6 flex-col gap-4"
+            >
+              <span className={`relative block h-[420px] overflow-hidden ${SUITE_LAYOUT[i].h}`} style={{ background: C.sand }}>
+                <ParallaxPhoto image={s.image} speed={0.08} position={SUITE_LAYOUT[i].pos} sizes={i === 0 || i === 5 ? "(min-width:1024px) 66vw, 100vw" : "(min-width:1024px) 33vw, 100vw"} />
+                <span className="absolute left-4 top-4 px-2.5 py-1 text-[13px] font-semibold" style={{ background: C.paper }}>{s.n}</span>
+              </span>
+              <span className="flex items-baseline justify-between gap-4">
+                <span className="text-[27px] font-semibold tracking-[-0.01em]">{s.title}</span>
+                <span className="text-right text-[16px]" style={{ color: C.muted }}>{s.text}</span>
+              </span>
+            </a>
+          </Reveal>
+        ))}
+
+        {/* list card, like a departments block */}
+        <Reveal delay={180} className="ss-lt flex flex-col justify-between gap-8 px-8 pb-8 pt-9 lg:col-span-4 lg:h-[500px]" style={{ background: C.cocoa, color: C.cream }}>
+          <div className="text-[27px] font-semibold tracking-[-0.01em]">The suite</div>
+          <div className="flex flex-col">
+            {segments.map((s) => (
+              <button key={s.id} type="button" onClick={() => scrollToId(`seg-${s.id}`)} className="ss-textlink py-1.5 text-left text-[19px] leading-[1.3]">
+                <span className="mr-3 text-[14px]" style={{ color: C.dim }}>{s.n}</span>
+                {s.title}
+              </button>
+            ))}
           </div>
+          {email && (
+            <a href={`mailto:${email}`} className="ss-textlink inline-flex items-center gap-2 text-[17px] font-semibold">
+              Enquire <Svg d={Icon.arrow} />
+            </a>
+          )}
         </Reveal>
       </div>
     </section>
   );
 }
 
-function Marquee() {
-  const row = (
-    <div className="flex shrink-0 items-center">
-      {MARQUEE.map((m) => (
-        <span key={m} className="flex items-center">
-          <span className="px-8 text-[28px] md:text-[40px] italic" style={{ fontFamily: SERIF, fontWeight: 300 }}>
-            {m}
-          </span>
-          <span style={{ color: GOLD }}>✦</span>
-        </span>
-      ))}
-    </div>
-  );
-  return (
-    <div className="overflow-hidden border-y py-5 md:py-6" style={{ background: INK, color: CREAM, borderColor: "rgba(255,255,255,.08)" }} aria-hidden="true">
-      <div className="ss-marquee flex w-max">
-        {row}
-        {row}
-      </div>
-    </div>
-  );
-}
+/* ================================================================ */
+/* Two banners                                                       */
+/* ================================================================ */
 
-function Decor({ image, photos, eyebrow, title, text, brand, onCta }) {
-  const bigWord = useParallax(0.35, "x");
-  const archImg = useParallax(0.12);
-  const [p1, p2] = photos;
-
+function Duo({ signupTitle, signupText, eyebrow, title, text, image }) {
   return (
-    <section id="decor" className="relative overflow-hidden py-24 md:py-36">
-      {/* giant outline word that slides sideways on scroll */}
-      <div className="pointer-events-none absolute inset-x-0 top-10 md:top-16 flex justify-center" aria-hidden="true">
-        <div
-          ref={bigWord}
-          className="whitespace-nowrap leading-none will-change-transform"
-          style={{ fontFamily: SERIF, fontSize: "19vw", fontWeight: 400, color: "transparent", WebkitTextStroke: "1px rgba(20,24,43,.10)" }}
-        >
-          {eyebrow} · {eyebrow}
+    <section className="mt-[120px] grid lg:grid-cols-12">
+      <div className="ss-lt flex min-h-[560px] flex-col justify-between gap-10 py-16 lg:col-span-5" style={{ background: C.cocoa, color: C.cream, paddingInline: PAD }}>
+        <Reveal as="h2" className="m-0 text-[clamp(38px,4.6vw,66px)] font-semibold leading-[1.02] tracking-[-0.025em]">{signupTitle}</Reveal>
+        <div className="flex flex-col gap-7">
+          <p className="m-0 max-w-[380px] text-[20px] leading-[1.45]">{signupText}</p>
+          <div>
+            <Pill light onClick={() => scrollToId("signup")}>Join now</Pill>
+          </div>
         </div>
       </div>
-
-      <div className="relative mx-auto grid max-w-[1400px] gap-16 px-5 md:px-8 lg:grid-cols-12 lg:items-center">
-        <div className="lg:col-span-5 lg:pr-6">
-          <Reveal className="flex items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.35em] text-[#14182B]/60">
-            <span style={{ color: GOLD }}>01</span>
-            <span className="h-px w-10 bg-[#14182B]/20" />
-            {eyebrow}
-          </Reveal>
-          <Reveal
-            as="h2"
-            delay={100}
-            className="mt-6 text-[44px] leading-[1] md:text-[64px]"
-            style={{ fontFamily: SERIF, fontWeight: 300 }}
-          >
-            <Headline text={title} accent="#A9875A" />
-          </Reveal>
-          <Reveal delay={200} as="p" className="mt-7 max-w-md text-[15px] leading-relaxed text-[#14182B]/70">
-            {text}
-          </Reveal>
-          <Reveal delay={300}>
-            <button
-              type="button"
-              onClick={onCta}
-              className="group mt-10 inline-flex items-center gap-4 text-[13px] font-semibold uppercase tracking-[0.2em]"
-            >
-              Join the list
-              <span className="h-px w-12 bg-[#14182B] transition-all duration-300 group-hover:w-20" />
-            </button>
-          </Reveal>
-        </div>
-
-        <div className="relative lg:col-span-7 h-[520px] sm:h-[620px] md:h-[720px]">
-          {/* main arch image */}
-          <Reveal className="absolute right-0 top-0 h-[90%] w-[78%] md:w-[70%]">
-            <div className="relative h-full w-full overflow-hidden" style={{ borderRadius: "999px 999px 28px 28px", background: "#E3D8C8" }}>
-              <div ref={archImg} className="absolute inset-x-0 will-change-transform" style={{ top: "-12%", height: "124%" }}>
-                {image?.src ? <Fill image={image} sizes="(min-width:1024px) 45vw, 80vw" /> : <div className="absolute inset-0" style={{ background: "linear-gradient(160deg,#E9DDCB,#CDBBA3)" }} />}
-              </div>
-            </div>
-          </Reveal>
-
-          {/* rotating badge */}
-          <div className="absolute z-20 hidden sm:block" style={{ right: "62%", top: "8%", width: 132, height: 132 }}>
-            <div className="relative h-full w-full rounded-full" style={{ background: CREAM, boxShadow: "0 20px 50px -20px rgba(20,24,43,.35)" }}>
-              <svg viewBox="0 0 200 200" className="ss-spin absolute inset-0 h-full w-full">
-                <defs>
-                  <path id="ss-circle" d="M100,100 m-74,0 a74,74 0 1,1 148,0 a74,74 0 1,1 -148,0" />
-                </defs>
-                <text fill={INK} style={{ fontFamily: SANS, fontSize: 14, fontWeight: 600, letterSpacing: "0.3em", textTransform: "uppercase" }}>
-                  <textPath href="#ss-circle">{`${eyebrow} ✦ ${brand} ✦ `}</textPath>
-                </text>
-              </svg>
-              <span className="absolute inset-0 grid place-items-center text-2xl" style={{ color: GOLD }}>✦</span>
+      <div className="flex min-h-[560px] flex-wrap lg:col-span-7" style={{ background: C.blush }}>
+        <div className="flex flex-[1_1_300px] flex-col justify-between gap-10 px-[clamp(20px,3.5vw,48px)] py-16">
+          <div>
+            <div className="text-[15px] font-semibold" style={{ color: C.muted }}>{eyebrow}</div>
+            <Reveal as="h2" className="m-0 mt-3 text-[clamp(38px,4.6vw,66px)] font-semibold leading-[1.02] tracking-[-0.025em]">{title}</Reveal>
+          </div>
+          <div className="flex flex-col gap-7">
+            <p className="m-0 text-[20px] leading-[1.45]">{text}</p>
+            <div>
+              <Pill onClick={() => scrollToId("suite")}>Explore the suite</Pill>
             </div>
           </div>
-
-          {p1 && <FloatPhoto image={p1} speed={-0.14} className="left-0 bottom-0 w-[44%] md:w-[40%] aspect-[4/5] rounded-[24px]" />}
-          {p2 && <FloatPhoto image={p2} speed={0.1} className="right-[4%] -bottom-6 w-[24%] aspect-square rounded-full hidden md:block" />}
+        </div>
+        <div className="relative min-h-[400px] flex-[1_1_340px] overflow-hidden" style={{ background: C.sand }}>
+          <ParallaxPhoto image={image} speed={0.14} position="40% 70%" sizes="(min-width:1024px) 30vw, 100vw" />
         </div>
       </div>
     </section>
   );
 }
 
-function FloatPhoto({ image, speed, className }) {
-  const ref = useParallax(speed);
+/* ================================================================ */
+/* Big moving words                                                  */
+/* ================================================================ */
+
+function Marquee({ words }) {
+  const all = [...words, ...words, ...words, ...words];
   return (
-    <div ref={ref} className={`absolute z-10 will-change-transform ${className}`}>
-      <div
-        className="relative h-full w-full overflow-hidden"
-        style={{ borderRadius: "inherit", border: `8px solid ${CREAM}`, boxShadow: "0 30px 60px -25px rgba(20,24,43,.45)" }}
-      >
-        <Fill image={image} sizes="320px" />
+    <div aria-hidden="true" className="overflow-hidden pb-14 pt-16">
+      <div className="ss-mq flex w-max text-[clamp(64px,9vw,130px)] font-semibold leading-none tracking-[-0.04em]">
+        {all.map((w, k) => (
+          <span key={k} className="flex items-center pr-14">
+            {w}
+            <span className="pl-14 text-[0.4em]" style={{ color: C.terra }}>✦</span>
+          </span>
+        ))}
       </div>
     </div>
   );
 }
 
-function Signup({ title, text, button }) {
+/* ================================================================ */
+/* Full-width parallax banner                                        */
+/* ================================================================ */
+
+function Banner({ image, title }) {
   return (
-    <section id="signup" className="px-3 pb-3 md:px-5 md:pb-5 scroll-mt-4">
-      <div className="relative overflow-hidden rounded-[32px] md:rounded-[44px] px-6 py-24 md:py-32 text-center" style={{ background: INK, color: CREAM }}>
-        <div
-          className="pointer-events-none absolute left-1/2 top-0 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ background: `radial-gradient(closest-side, ${GOLD}40, transparent)` }}
-        />
-        <div className="relative mx-auto max-w-3xl">
-          <Reveal className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: GOLD }}>
-            Newsletter
-          </Reveal>
-          <Reveal as="h2" delay={100} className="mt-6 text-[48px] leading-[1] md:text-[84px]" style={{ fontFamily: SERIF, fontWeight: 300 }}>
-            <Headline text={title} />
-          </Reveal>
-          <Reveal delay={200} as="p" className="mx-auto mt-6 max-w-lg text-[15px] leading-relaxed text-white/65">
-            {text}
-          </Reveal>
-          <Reveal delay={300}>
-            <EmailForm variant="line" button={button} id="signup-email" />
-          </Reveal>
-        </div>
+    <section className="relative h-[740px] overflow-hidden" style={{ background: C.cocoa }}>
+      <ParallaxPhoto image={image} speed={0.22} position="50% 60%" />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(46,37,32,.75), rgba(46,37,32,0) 62%)" }} />
+      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-8 pb-16" style={{ paddingInline: PAD }}>
+        <Reveal as="h2" className="m-0 max-w-[900px] text-[clamp(46px,7.2vw,104px)] font-semibold leading-[0.95] tracking-[-0.04em]" style={{ color: C.paper }}>
+          {title}
+        </Reveal>
+        <button type="button" onClick={() => scrollToId("suite")} className="ss-big flex items-center gap-[18px] text-[19px] font-semibold" style={{ color: C.paper }}>
+          <span className="grid h-[92px] w-[92px] place-items-center rounded-full" style={{ background: C.paper, color: C.ink }}>
+            <Svg d={Icon.arrow} size={28} />
+          </span>
+          Explore the suite
+        </button>
       </div>
     </section>
   );
 }
 
-function Footer({ logo, brand, text, email, phone, line }) {
-  const tel = (phone || "").replace(/[^\d+]/g, "");
+/* ================================================================ */
+/* Look book — 4 columns, two of them drifting                       */
+/* ================================================================ */
+
+function LookBook({ images }) {
+  if (!images.length) return null;
+  const pics = Array.from({ length: 8 }, (_, k) => images[k % images.length]);
+  const cols = [0, 1, 2, 3].map((k) => [pics[k * 2], pics[k * 2 + 1]]);
   return (
-    <footer className="overflow-hidden" style={{ background: CREAM, color: INK }}>
-      <div className="mx-auto grid max-w-[1400px] gap-12 px-5 pt-20 md:px-8 md:grid-cols-12">
-        <div className="md:col-span-5">
-          <Logo logo={logo} brand={brand} light={false} size={48} />
-          <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-[#14182B]/65">{text}</p>
-        </div>
+    <section style={{ paddingInline: PAD, paddingBlock: "120px 110px" }}>
+      <SectionHead title="The look book">
+        <TextLink onClick={() => scrollToId("signup")}>Get new arrivals first</TextLink>
+      </SectionHead>
+      <div className="flex flex-wrap items-start gap-6">
+        {cols.map((col, k) => (
+          <LookCol key={k} col={col} drift={k % 2 === 1} tallFirst={k % 2 === 0} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
-        <div className="md:col-span-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-[#14182B]/50">Contact</p>
-          {email && (
-            <a
-              href={`mailto:${email}`}
-              className="mt-4 block break-all text-[28px] md:text-[36px] leading-tight transition hover:text-[#A9875A]"
-              style={{ fontFamily: SERIF, fontWeight: 400 }}
-            >
-              {email}
-            </a>
-          )}
-          {phone && (
-            <a href={`tel:${tel}`} className="mt-3 inline-block text-[15px] text-[#14182B]/70 hover:text-[#14182B] transition">
-              {phone}
-            </a>
-          )}
-        </div>
+function LookCol({ col, drift, tallFirst }) {
+  const ref = useParallax(drift ? -0.12 : 0);
+  return (
+    <div className="flex flex-[1_1_240px] flex-col gap-6" style={{ paddingTop: drift ? 70 : 0 }}>
+      <div ref={ref} className="flex flex-col gap-6">
+        {col.map((img, j) => (
+          <div key={j} className="ss-zoom relative overflow-hidden" style={{ height: (j === 0) === tallFirst ? 420 : 300, background: C.sand }}>
+            <Photo image={img} sizes="(min-width:1024px) 25vw, 50vw" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-        <div className="md:col-span-2 md:text-right">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="inline-flex items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.2em]"
-          >
-            Back to top
-            <span className="grid h-10 w-10 place-items-center rounded-full border border-[#14182B]/20">↑</span>
-          </button>
+/* ================================================================ */
+/* Footer with the email sign-up                                     */
+/* ================================================================ */
+
+function Footer({ images, email, phone, line, segments, signupTitle, signupText, button }) {
+  const tel = (phone || "").replace(/[^\d+]/g, "");
+  const strip = images.length ? Array.from({ length: Math.max(8, images.length) }, (_, k) => images[k % images.length]) : [];
+  const widths = [300, 220, 180, 320, 220, 320, 200, 380];
+
+  return (
+    <footer className="ss-lt overflow-hidden" style={{ background: C.cocoa, color: C.cream }}>
+      {strip.length > 0 && (
+        <div aria-hidden="true" className="pb-[88px] pt-[72px]">
+          <div className="ss-mq flex w-max">
+            {[...strip, ...strip].map((img, k) => (
+              <span key={k} className="relative mr-4 h-[220px] flex-none overflow-hidden" style={{ width: widths[k % widths.length] }}>
+                <Photo image={img} sizes="320px" />
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div id="signup" className={`grid scroll-mt-6 gap-x-6 gap-y-14 lg:grid-cols-12 ${strip.length ? "" : "pt-24"}`} style={{ paddingInline: PAD }}>
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <h2 className="m-0 text-[46px] font-semibold leading-[1.04] tracking-[-0.025em]">{signupTitle}</h2>
+          <label htmlFor="ss-email" className="text-[17px]" style={{ color: C.dim }}>{signupText}</label>
+          <EmailForm id="ss-email" button={button} />
+        </div>
+        <div className="flex flex-col gap-3.5 lg:col-span-3 lg:col-start-7">
+          <div className="text-[15px] font-semibold" style={{ color: C.dim }}>The suite</div>
+          <div className="flex flex-col">
+            {segments.map((s) => (
+              <button key={s.id} type="button" onClick={() => scrollToId(`seg-${s.id}`)} className="ss-textlink py-1.5 text-left text-[18px] leading-[1.3]">
+                {s.title}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-3.5 lg:col-span-3">
+          <div className="text-[15px] font-semibold" style={{ color: C.dim }}>Contact</div>
+          {email && <a href={`mailto:${email}`} className="ss-textlink break-all py-1.5 text-[20px] font-semibold">{email}</a>}
+          {phone && <a href={`tel:${tel}`} className="ss-textlink py-1.5 text-[18px]">{phone}</a>}
         </div>
       </div>
 
-      <div
-        className="mt-16 select-none whitespace-nowrap text-center leading-[0.8]"
-        style={{ fontFamily: SERIF, fontWeight: 300, fontSize: "15.5vw", color: "rgba(20,24,43,.07)" }}
-        aria-hidden="true"
-      >
-        {brand}
+      <div aria-hidden="true" className="whitespace-nowrap pt-24 text-[14.2vw] font-semibold leading-[0.9] tracking-[-0.055em]" style={{ paddingInline: PAD, color: C.blush }}>
+        Sleep Bonanza
       </div>
-
-      <div className="border-t border-[#14182B]/10">
-        <p className="mx-auto max-w-[1400px] px-5 py-6 text-[13px] text-[#14182B]/55 md:px-8">{line}</p>
+      <div className="flex flex-wrap justify-between gap-4 pb-9 pt-11 text-[16px]" style={{ paddingInline: PAD, color: C.dim }}>
+        <span>{line}</span>
+        <span>Home Living Decor</span>
       </div>
     </footer>
   );
 }
 
-/* ================================================================ */
-/* Email form (dynamic → POST /wp-json/sleepstore/v1/subscribe)      */
-/* ================================================================ */
-
-function EmailForm({ variant, button, id }) {
+function EmailForm({ id, button }) {
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState(""); // honeypot (bots fill it)
   const [state, setState] = useState({ status: "idle", message: "" });
@@ -563,93 +802,79 @@ function EmailForm({ variant, button, id }) {
 
   if (state.status === "success") {
     return (
-      <p role="status" className={`flex items-center gap-3 ${variant === "line" ? "mx-auto mt-12 justify-center text-lg" : "mt-5 text-[15px]"}`}>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm" style={{ background: GOLD, color: INK }}>✓</span>
+      <p role="status" className="m-0 flex items-center gap-3 border-b pb-4 text-[19px] font-semibold" style={{ borderColor: "#8C7A6C" }}>
+        <span className="grid h-8 w-8 place-items-center rounded-full text-[15px]" style={{ background: C.blush, color: C.ink }}>✓</span>
         {state.message}
       </p>
     );
   }
 
-  const honeypot = (
-    <div aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}>
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
-    </div>
-  );
-
-  const error = state.status === "error" && (
-    <p role="alert" className="mt-3 text-[13px] text-[#F0A3A3]">{state.message}</p>
-  );
-
-  if (variant === "line") {
-    return (
-      <form onSubmit={submit} className="relative mx-auto mt-12 max-w-xl text-left">
-        <label htmlFor={id} className="sr-only">Email address</label>
-        <input
-          id={id}
-          type="email"
-          required
-          autoComplete="email"
-          placeholder="Your email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full border-0 border-b bg-transparent py-5 pr-36 text-[20px] md:text-[24px] text-white outline-none transition placeholder:text-white/35 focus:border-[#C8A97E]"
-          style={{ borderColor: "rgba(255,255,255,.25)", fontFamily: SERIF, borderRadius: 0 }}
-        />
-        {honeypot}
-        <button
-          type="submit"
-          disabled={busy}
-          className="absolute bottom-3 right-0 inline-flex items-center gap-2 rounded-full px-6 py-3 text-[13px] font-semibold uppercase tracking-[0.15em] transition hover:opacity-90 disabled:opacity-60"
-          style={{ background: GOLD, color: INK }}
-        >
-          {busy ? "…" : button} <span aria-hidden="true">→</span>
-        </button>
-        {error}
-      </form>
-    );
-  }
-
   return (
-    <form onSubmit={submit} className="relative mt-5">
-      <label htmlFor={id} className="sr-only">Email address</label>
-      <div className="flex items-center gap-2 rounded-full border p-1.5" style={{ borderColor: "rgba(255,255,255,.22)", background: "rgba(255,255,255,.06)" }}>
+    <form onSubmit={submit}>
+      <div className="flex items-center border-b" style={{ borderColor: "#8C7A6C" }}>
         <input
           id={id}
           type="email"
           required
           autoComplete="email"
-          placeholder="Your email address"
+          placeholder="Email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-white/45"
+          className="ss-input h-14 min-w-0 flex-1 border-0 bg-transparent text-[19px] outline-none"
+          style={{ color: C.cream }}
         />
-        <button
-          type="submit"
-          disabled={busy}
-          className="shrink-0 rounded-full px-5 py-2.5 text-[13px] font-semibold transition hover:opacity-90 disabled:opacity-60"
-          style={{ background: GOLD, color: INK }}
-        >
-          {busy ? "…" : button}
+        <button type="submit" disabled={busy} className="ss-textlink flex h-12 items-center gap-2 text-[18px] font-semibold disabled:opacity-60">
+          {busy ? "Sending…" : button}
+          <Svg d={Icon.arrow} />
         </button>
       </div>
-      {honeypot}
-      {error}
+      <div aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}>
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+      </div>
+      {state.status === "error" && <p role="alert" className="m-0 mt-3 text-[15px]" style={{ color: "#F2B8A6" }}>{state.message}</p>}
     </form>
   );
 }
 
 const CSS = `
-.ss-landing ::selection{background:${GOLD};color:${INK}}
-.ss-rv{opacity:0;transform:translateY(28px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+:where(.ss-landing) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:where(.ss-landing) a{color:inherit;text-decoration:none}
+.ss-landing a:focus-visible,.ss-landing button:focus-visible,.ss-landing input:focus-visible{outline:2px solid ${C.terra};outline-offset:3px}
+.ss-landing ::selection{background:${C.blush};color:${C.ink}}
+.ss-textlink{transition:color .25s}
+.ss-textlink:hover{color:${C.terra}}
+.ss-lt .ss-textlink:hover{color:${C.blush}}
+.ss-input::placeholder{color:#A8978A;opacity:1}
+.ss-pill{transition:transform .3s cubic-bezier(.2,.7,.2,1),opacity .3s}
+.ss-pill:hover{transform:translateY(-2px)}
+.ss-pill svg,.ss-textlink svg{transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.ss-pill:hover svg,.ss-textlink:hover svg{transform:translateX(4px)}
+.ss-circle{transition:background .25s,color .25s}
+.ss-circle:hover{background:${C.ink};color:${C.cream}}
+.ss-big span{transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+.ss-big:hover span{transform:scale(1.06)}
+.ss-zoom img{transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.ss-zoom:hover img{transform:scale(1.06)}
+.ss-empty{position:absolute;inset:0;background:linear-gradient(135deg,${C.sand},#DCCBB8)}
+.ss-rv{opacity:0;transform:translateY(26px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
 .ss-rv.is-in{opacity:1;transform:none}
-@keyframes ss-kb{from{transform:scale(1.14)}to{transform:scale(1)}}
-.ss-kenburns{animation:ss-kb 2.6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ss-ken{from{transform:scale(1)}to{transform:scale(1.08)}}
+.ss-ken{animation:ss-ken 14s ease-in-out infinite alternate}
 @keyframes ss-mq{to{transform:translateX(-50%)}}
-.ss-marquee{animation:ss-mq 38s linear infinite}
-@keyframes ss-sp{to{transform:rotate(360deg)}}
-.ss-spin{animation:ss-sp 22s linear infinite}
-@media (prefers-reduced-motion: reduce){
+.ss-mq{animation:ss-mq 48s linear infinite}
+@keyframes ss-rise{from{transform:translateY(70px);opacity:0}}
+.ss-rise{animation:ss-rise 1.1s cubic-bezier(.2,.7,.2,1) both}
+.ss-rise+.ss-rise{animation-delay:.12s}
+@keyframes ss-fade{from{opacity:0;transform:translateY(6px)}}
+.ss-fade{animation:ss-fade .6s ease both}
+@keyframes ss-drop{from{opacity:0;transform:translateY(-10px)}}
+.ss-drop{animation:ss-drop .35s ease both}
+.ss-ring{position:absolute;inset:-8px;border-radius:999px;border:1.5px solid ${C.paper};animation:ss-ping 2.2s cubic-bezier(.2,.7,.2,1) infinite}
+@keyframes ss-ping{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.6);opacity:0}}
+@media(min-width:1024px){.ss-l2{margin-left:27.5%}}
+@media(prefers-reduced-motion:reduce){
   .ss-rv{opacity:1;transform:none;transition:none}
-  .ss-kenburns,.ss-marquee,.ss-spin{animation:none}
+  .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring{animation:none}
+  .ss-zoom img,.ss-pill,.ss-pill svg,.ss-textlink svg{transition:none}
 }
 `;
