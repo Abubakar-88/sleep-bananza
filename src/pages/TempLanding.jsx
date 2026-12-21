@@ -409,25 +409,14 @@ function HeroTitle({ title, text }) {
 }
 
 function Slideshow({ slides, segments }) {
-  const [i, setI] = useState(0);
+  const [st, setSt] = useState({ i: 0, prev: null, dir: 1 });
   const [hold, setHold] = useState(false);
   const [pin, setPin] = useState(null);
-  const [dir, setDir] = useState(1);
   const n = slides.length;
+  const { i, prev } = st;
+  const auto = n > 1 && !reduceMotion();
 
-  useEffect(() => {
-    if (n < 2 || hold || reduceMotion()) return;
-    const id = setInterval(() => {
-      setDir(1);
-      setI((x) => (x + 1) % n);
-    }, 6500);
-    return () => clearInterval(id);
-  }, [n, hold]);
-
-  const go = (d) => {
-    setDir(d);
-    setI((x) => (x + d + n) % n);
-  };
+  const go = (d) => setSt((x) => ({ i: (x.i + d + n) % n, prev: x.i, dir: d }));
   const cur = slides[i];
 
   // The slider takes the shape of the first (bedroom suite) photo, so that photo is never cropped.
@@ -436,24 +425,28 @@ function Slideshow({ slides, segments }) {
 
   return (
     <div className="relative" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
-      <div className="relative w-full overflow-hidden" style={{ aspectRatio: String(ratio), background: C.sand }}>
+      <div className="relative w-full overflow-hidden" style={{ aspectRatio: String(ratio), background: C.cocoa }}>
         {slides.map((s, k) => {
           // a photo with a different shape is shown whole, over a soft blurred copy of itself
           const whole = Math.abs(ratioOf(s.image) - ratio) / ratio > 0.06;
+          const on = k === i;
+          const out = k === prev && !on;
           return (
             <div
               key={k}
-              className={`absolute inset-0 transition-opacity duration-[1200ms] ${k === i ? `ss-slide-in ${dir < 0 ? "ss-from-left" : ""}` : ""}`}
-              style={{ opacity: k === i ? 1 : 0, zIndex: k === i ? 1 : 0 }}
-              aria-hidden={k !== i}
+              className={`absolute inset-0 overflow-hidden ${on && prev !== null ? "ss-in" : ""}`}
+              style={{ zIndex: on ? 2 : out ? 1 : 0, visibility: on || out ? "visible" : "hidden" }}
+              aria-hidden={!on}
             >
-              {whole && (
-                <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-                  <img src={s.image.src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", filter: "blur(28px) saturate(1.1)", transform: "scale(1.15)", opacity: 0.8 }} />
-                </div>
-              )}
-              <Photo image={s.image} eager={k === 0} fit={whole ? "contain" : "cover"} />
-              {s.pins && <Pins image={s.image} segments={segments} active={pin} setActive={setPin} visible={k === i} />}
+              <div className={`ss-inner absolute inset-0 ${on || out ? "ss-zooming" : ""}`}>
+                {whole && (
+                  <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+                    <img src={s.image.src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", filter: "blur(28px) saturate(1.1)", transform: "scale(1.15)", opacity: 0.8 }} />
+                  </div>
+                )}
+                <Photo image={s.image} eager={k === 0} fit={whole ? "contain" : "cover"} />
+                {s.pins && <Pins image={s.image} segments={segments} active={pin} setActive={setPin} visible={on} />}
+              </div>
             </div>
           );
         })}
@@ -462,11 +455,11 @@ function Slideshow({ slides, segments }) {
           <button
             type="button"
             onClick={() => scrollToId("suite")}
-            className="absolute bottom-8 z-10 hidden w-[240px] flex-col gap-1 px-[22px] py-5 text-left md:flex"
+            className="absolute bottom-8 z-10 hidden w-[260px] flex-col gap-1 overflow-hidden px-[22px] py-5 text-left md:flex"
             style={{ right: PAD, background: C.paper }}
           >
-            <span key={i} className="ss-fade text-[19px] font-semibold leading-[1.2]">{cur.caption[0]}</span>
-            <span className="text-[16px]" style={{ color: C.muted }}>{cur.caption[1] || ""}</span>
+            <span key={`t${i}`} className="ss-cap text-[19px] font-semibold leading-[1.2]">{cur.caption[0]}</span>
+            <span key={`s${i}`} className="ss-cap ss-cap2 text-[16px]" style={{ color: C.muted }}>{cur.caption[1] || ""}</span>
           </button>
         )}
       </div>
@@ -479,9 +472,20 @@ function Slideshow({ slides, segments }) {
           <button type="button" aria-label="Next slide" onClick={() => go(1)} className="ss-circle grid h-[52px] w-[52px] place-items-center rounded-full border" style={{ borderColor: C.ink }}>
             <Svg d={Icon.arrow} />
           </button>
-          <span className="whitespace-nowrap pl-2 text-[17px] font-semibold">
+          <span className="whitespace-nowrap pl-2 text-[17px] font-semibold tabular-nums">
             {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
           </span>
+          {auto && (
+            // progress line: when it fills, the next slide comes in (pauses while the mouse is on the slider)
+            <span className="relative ml-2 block h-[2px] w-16 overflow-hidden md:w-24" style={{ background: "rgba(46,37,32,.15)" }} aria-hidden="true">
+              <span
+                key={i}
+                className="ss-bar absolute inset-0"
+                style={{ background: C.ink, animationPlayState: hold ? "paused" : "running" }}
+                onAnimationEnd={() => go(1)}
+              />
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -878,11 +882,17 @@ const CSS = `
 .ss-empty{position:absolute;inset:0;background:linear-gradient(135deg,${C.sand},#DCCBB8)}
 .ss-rv{opacity:0;transform:translateY(26px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
 .ss-rv.is-in{opacity:1;transform:none}
-/* slide change: the new photo glides in and settles at full size (never cropped once it stops) */
-@keyframes ss-slide-in{from{opacity:0;transform:translateX(6%) scale(1.06)}to{opacity:1;transform:none}}
-@keyframes ss-slide-in-l{from{opacity:0;transform:translateX(-6%) scale(1.06)}to{opacity:1;transform:none}}
-.ss-slide-in{animation:ss-slide-in 1.4s cubic-bezier(.2,.7,.2,1) both}
-.ss-slide-in.ss-from-left{animation-name:ss-slide-in-l}
+/* slide change — like before: the new photo fades in over the old one with a slow zoom.
+   The zoom goes OUT (from slightly larger to normal), so once it stops the whole photo is visible. */
+@keyframes ss-fadein{from{opacity:0}to{opacity:1}}
+@keyframes ss-zoomout{from{transform:scale(1.1)}to{transform:none}}
+.ss-in{animation:ss-fadein 1.4s ease both}
+.ss-zooming{animation:ss-zoomout 7s cubic-bezier(.25,.1,.25,1) both}
+@keyframes ss-cap{from{opacity:0;transform:translateY(110%)}to{opacity:1;transform:none}}
+.ss-cap{animation:ss-cap .9s cubic-bezier(.2,.7,.2,1) .35s both}
+.ss-cap2{animation-delay:.48s}
+@keyframes ss-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.ss-bar{transform-origin:left;animation:ss-bar 6.5s linear both}
 @keyframes ss-ken{from{transform:scale(1)}to{transform:scale(1.08)}}
 .ss-ken{animation:ss-ken 14s ease-in-out infinite alternate}
 @keyframes ss-mq{to{transform:translateX(-50%)}}
@@ -899,7 +909,7 @@ const CSS = `
 @media(min-width:1024px){.ss-l2{margin-left:27.5%}}
 @media(prefers-reduced-motion:reduce){
   .ss-rv{opacity:1;transform:none;transition:none}
-  .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring,.ss-slide-in{animation:none}
+  .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring,.ss-in,.ss-zooming,.ss-cap{animation:none}
   .ss-zoom img,.ss-pill,.ss-pill svg,.ss-textlink svg{transition:none}
 }
 `;
