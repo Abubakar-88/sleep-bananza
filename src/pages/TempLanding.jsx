@@ -198,15 +198,17 @@ function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, .
     return () => io.disconnect();
   }, []);
   return (
-    <Tag ref={ref} className={`ss-rv ${className}`} style={{ ...style, transitionDelay: `${delay}ms` }} {...rest}>
+    <Tag ref={ref} className={`ss-rv ${className}`} style={{ ...style, transitionDelay: `${delay}ms`, "--d": `${delay}ms` }} {...rest}>
       {children}
     </Tag>
   );
 }
 
-/** A real photo that fills its box. No photo = plain warm block. */
+/** A real photo that fills its box. No photo = plain warm block. image.focus = [x%, y%] from WP Admin */
 function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, className = "", fit = "cover" }) {
   if (!has(image)) return <span className="ss-empty" aria-hidden="true" />;
+  // "Image position" chosen in WP Admin (the part that must stay visible) wins over the default
+  if (Array.isArray(image.focus) && image.focus.length === 2) position = `${image.focus[0]}% ${image.focus[1]}%`;
   return (
     <img
       src={image.src}
@@ -584,22 +586,8 @@ function Suite({ segments, email }) {
       </SectionHead>
       <div className="grid gap-x-6 gap-y-14 lg:grid-cols-12">
         {segments.map((s, i) => (
-          <Reveal key={s.id} delay={(i % 3) * 90} className={SUITE_LAYOUT[i].span}>
-            <a
-              id={`seg-${s.id}`}
-              href={email ? `mailto:${email}?subject=${encodeURIComponent(s.title)}` : "#signup"}
-              onClick={email ? undefined : (e) => (e.preventDefault(), scrollToId("signup"))}
-              className="ss-zoom flex scroll-mt-6 flex-col gap-4"
-            >
-              <span className={`relative block h-[420px] overflow-hidden ${SUITE_LAYOUT[i].h}`} style={{ background: C.sand }}>
-                <ParallaxPhoto image={s.image} speed={0.08} position={SUITE_LAYOUT[i].pos} sizes={i === 0 || i === 5 ? "(min-width:1024px) 66vw, 100vw" : "(min-width:1024px) 33vw, 100vw"} />
-                <span className="absolute left-4 top-4 px-2.5 py-1 text-[13px] font-semibold" style={{ background: C.paper }}>{s.n}</span>
-              </span>
-              <span className="flex items-baseline justify-between gap-4">
-                <span className="text-[27px] font-semibold tracking-[-0.01em]">{s.title}</span>
-                <span className="text-right text-[16px]" style={{ color: C.muted }}>{s.text}</span>
-              </span>
-            </a>
+          <Reveal key={s.id} delay={(i % 3) * 140} className={`ss-cardwrap ${SUITE_LAYOUT[i].span}`}>
+            <CategoryCard seg={s} layout={SUITE_LAYOUT[i]} wide={i === 0 || i === 5} email={email} />
           </Reveal>
         ))}
 
@@ -622,6 +610,58 @@ function Suite({ segments, email }) {
         </Reveal>
       </div>
     </section>
+  );
+}
+
+/** Category card: the photo unveils on scroll, then tilts in 3D toward the mouse with a moving light */
+function CategoryCard({ seg, layout, wide, email }) {
+  const box = useRef(null);
+  const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches && !reduceMotion();
+  const move = (e) => {
+    const el = box.current;
+    if (!el || !fine) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--ry", `${((x - 0.5) * 10).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${((0.5 - y) * 8).toFixed(2)}deg`);
+    el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+    el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+  };
+  const leave = () => {
+    const el = box.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  };
+
+  return (
+    <a
+      id={`seg-${seg.id}`}
+      href={email ? `mailto:${email}?subject=${encodeURIComponent(seg.title)}` : "#signup"}
+      onClick={email ? undefined : (e) => (e.preventDefault(), scrollToId("signup"))}
+      onMouseMove={move}
+      onMouseLeave={leave}
+      className="ss-card flex scroll-mt-6 flex-col gap-4"
+    >
+      <span ref={box} className={`ss-tilt relative block h-[420px] ${layout.h}`}>
+        <span className="ss-unveil absolute inset-0 overflow-hidden" style={{ background: C.sand }}>
+          <span className="ss-unveil-img absolute inset-0">
+            <ParallaxPhoto image={seg.image} speed={0.08} position={layout.pos} sizes={wide ? "(min-width:1024px) 66vw, 100vw" : "(min-width:1024px) 33vw, 100vw"} />
+          </span>
+          <span className="ss-dim" aria-hidden="true" />
+          <span className="ss-shine" aria-hidden="true" />
+          <span className="ss-cta absolute bottom-5 left-5 inline-flex items-center gap-2.5 rounded-full px-5 py-3 text-[15px] font-semibold" style={{ background: C.paper, color: C.ink }}>
+            {email ? "Enquire" : "Get updates"} <Svg d={Icon.arrow} size={18} />
+          </span>
+        </span>
+        <span className="ss-badge absolute left-4 top-4 z-[2] px-2.5 py-1 text-[13px] font-semibold" style={{ background: C.paper }}>{seg.n}</span>
+      </span>
+      <span className="flex items-baseline justify-between gap-4 overflow-hidden">
+        <span className="ss-title text-[27px] font-semibold tracking-[-0.01em]">{seg.title}</span>
+        <span className="ss-sub text-right text-[16px]" style={{ color: C.muted }}>{seg.text}</span>
+      </span>
+    </a>
   );
 }
 
@@ -893,6 +933,29 @@ const CSS = `
 .ss-cap2{animation-delay:.48s}
 @keyframes ss-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .ss-bar{transform-origin:left;animation:ss-bar 6.5s linear both}
+/* category cards: strong unveil on scroll + 3D tilt / light / zoom on hover */
+.ss-cardwrap.ss-rv{opacity:1;transform:none}
+.ss-unveil{clip-path:inset(100% 0 0 0);transition:clip-path 1.25s cubic-bezier(.77,0,.18,1) var(--d,0ms)}
+.ss-unveil-img{transform:scale(1.4) translateY(8%);transition:transform 1.9s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}
+.is-in .ss-unveil{clip-path:inset(0 0 0 0)}
+.is-in .ss-unveil-img{transform:none}
+.ss-badge{opacity:0;transform:translateY(-10px);transition:opacity .6s ease calc(var(--d,0ms) + .9s),transform .6s cubic-bezier(.2,.7,.2,1) calc(var(--d,0ms) + .9s),background .3s,color .3s}
+.is-in .ss-badge{opacity:1;transform:none}
+.ss-title,.ss-sub{display:inline-block;transform:translateY(110%);transition:transform 1s cubic-bezier(.2,.7,.2,1) calc(var(--d,0ms) + .55s)}
+.ss-sub{transition-delay:calc(var(--d,0ms) + .7s)}
+.is-in .ss-title,.is-in .ss-sub{transform:none}
+.ss-tilt{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .7s cubic-bezier(.2,.7,.2,1);will-change:transform}
+.ss-card:hover .ss-tilt{transition:transform .15s linear}
+.ss-card img{transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
+.ss-card:hover img{transform:scale(1.12)}
+.ss-dim{position:absolute;inset:0;background:linear-gradient(to top,rgba(46,37,32,.6),rgba(46,37,32,0) 55%);opacity:0;transition:opacity .5s}
+.ss-shine{position:absolute;inset:0;background:radial-gradient(520px circle at var(--mx,50%) var(--my,50%),rgba(255,236,214,.35),transparent 45%);opacity:0;transition:opacity .5s;pointer-events:none}
+.ss-cta{transform:translateY(calc(100% + 28px));transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.ss-card:hover .ss-dim,.ss-card:hover .ss-shine,.ss-card:focus-visible .ss-dim{opacity:1}
+.ss-card:hover .ss-cta,.ss-card:focus-visible .ss-cta{transform:none}
+.ss-card:hover .ss-badge{background:${C.ink}!important;color:${C.cream}}
+.ss-card:hover .ss-title{color:${C.terra}}
+@media(hover:none){.ss-cta{transform:none}.ss-dim{opacity:1}}
 @keyframes ss-ken{from{transform:scale(1)}to{transform:scale(1.08)}}
 .ss-ken{animation:ss-ken 14s ease-in-out infinite alternate}
 @keyframes ss-mq{to{transform:translateX(-50%)}}
@@ -909,6 +972,9 @@ const CSS = `
 @media(min-width:1024px){.ss-l2{margin-left:27.5%}}
 @media(prefers-reduced-motion:reduce){
   .ss-rv{opacity:1;transform:none;transition:none}
+  .ss-unveil{clip-path:none;transition:none}
+  .ss-unveil-img,.ss-title,.ss-sub,.ss-badge{transform:none;opacity:1;transition:none}
+  .ss-tilt,.ss-card img{transform:none!important;transition:none}
   .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring,.ss-in,.ss-zooming,.ss-cap{animation:none}
   .ss-zoom img,.ss-pill,.ss-pill svg,.ss-textlink svg{transition:none}
 }
