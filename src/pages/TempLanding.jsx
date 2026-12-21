@@ -412,15 +412,22 @@ function Slideshow({ slides, segments }) {
   const [i, setI] = useState(0);
   const [hold, setHold] = useState(false);
   const [pin, setPin] = useState(null);
+  const [dir, setDir] = useState(1);
   const n = slides.length;
 
   useEffect(() => {
     if (n < 2 || hold || reduceMotion()) return;
-    const id = setInterval(() => setI((x) => (x + 1) % n), 6500);
+    const id = setInterval(() => {
+      setDir(1);
+      setI((x) => (x + 1) % n);
+    }, 6500);
     return () => clearInterval(id);
   }, [n, hold]);
 
-  const go = (d) => setI((x) => (x + d + n) % n);
+  const go = (d) => {
+    setDir(d);
+    setI((x) => (x + d + n) % n);
+  };
   const cur = slides[i];
 
   // The slider takes the shape of the first (bedroom suite) photo, so that photo is never cropped.
@@ -434,7 +441,12 @@ function Slideshow({ slides, segments }) {
           // a photo with a different shape is shown whole, over a soft blurred copy of itself
           const whole = Math.abs(ratioOf(s.image) - ratio) / ratio > 0.06;
           return (
-            <div key={k} className="absolute inset-0 transition-opacity duration-[1200ms]" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
+            <div
+              key={k}
+              className={`absolute inset-0 transition-opacity duration-[1200ms] ${k === i ? `ss-slide-in ${dir < 0 ? "ss-from-left" : ""}` : ""}`}
+              style={{ opacity: k === i ? 1 : 0, zIndex: k === i ? 1 : 0 }}
+              aria-hidden={k !== i}
+            >
               {whole && (
                 <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
                   <img src={s.image.src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", filter: "blur(28px) saturate(1.1)", transform: "scale(1.15)", opacity: 0.8 }} />
@@ -866,6 +878,11 @@ const CSS = `
 .ss-empty{position:absolute;inset:0;background:linear-gradient(135deg,${C.sand},#DCCBB8)}
 .ss-rv{opacity:0;transform:translateY(26px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
 .ss-rv.is-in{opacity:1;transform:none}
+/* slide change: the new photo glides in and settles at full size (never cropped once it stops) */
+@keyframes ss-slide-in{from{opacity:0;transform:translateX(6%) scale(1.06)}to{opacity:1;transform:none}}
+@keyframes ss-slide-in-l{from{opacity:0;transform:translateX(-6%) scale(1.06)}to{opacity:1;transform:none}}
+.ss-slide-in{animation:ss-slide-in 1.4s cubic-bezier(.2,.7,.2,1) both}
+.ss-slide-in.ss-from-left{animation-name:ss-slide-in-l}
 @keyframes ss-ken{from{transform:scale(1)}to{transform:scale(1.08)}}
 .ss-ken{animation:ss-ken 14s ease-in-out infinite alternate}
 @keyframes ss-mq{to{transform:translateX(-50%)}}
@@ -882,7 +899,7 @@ const CSS = `
 @media(min-width:1024px){.ss-l2{margin-left:27.5%}}
 @media(prefers-reduced-motion:reduce){
   .ss-rv{opacity:1;transform:none;transition:none}
-  .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring{animation:none}
+  .ss-ken,.ss-mq,.ss-rise,.ss-fade,.ss-drop,.ss-ring,.ss-slide-in{animation:none}
   .ss-zoom img,.ss-pill,.ss-pill svg,.ss-textlink svg{transition:none}
 }
 `;
