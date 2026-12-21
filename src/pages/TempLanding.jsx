@@ -205,7 +205,7 @@ function Reveal({ as: Tag = "div", delay = 0, className = "", style, children, .
 }
 
 /** A real photo that fills its box. No photo = plain warm block. */
-function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, className = "" }) {
+function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, className = "", fit = "cover" }) {
   if (!has(image)) return <span className="ss-empty" aria-hidden="true" />;
   return (
     <img
@@ -216,7 +216,7 @@ function Photo({ image, sizes = "100vw", position = "50% 50%", eager = false, cl
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       className={className}
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", objectPosition: position }}
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: fit, objectPosition: position }}
     />
   );
 }
@@ -396,7 +396,7 @@ function HeroTitle({ title, text }) {
       <div className="relative z-[2] pt-6">
         <h1 className="m-0 text-[clamp(54px,11.1vw,160px)] font-semibold leading-[0.9] tracking-[-0.045em]">
           <span className="ss-rise block">{words.slice(0, cut).join(" ")}</span>
-          <span className="ss-rise ss-l2 block whitespace-nowrap" style={{ marginBottom: "-.42em" }}>
+          <span className="ss-rise ss-l2 block whitespace-nowrap pb-8 lg:pb-10">
             {words.slice(cut).join(" ")}
           </span>
         </h1>
@@ -423,24 +423,44 @@ function Slideshow({ slides, segments }) {
   const go = (d) => setI((x) => (x + d + n) % n);
   const cur = slides[i];
 
+  // The slider takes the shape of the first (bedroom suite) photo, so that photo is never cropped.
+  const ratioOf = (img) => (img?.width && img?.height ? img.width / img.height : 16 / 9);
+  const ratio = Math.min(2.6, Math.max(1.2, ratioOf(slides[0]?.image)));
+
   return (
-    <div
-      className="relative overflow-hidden"
-      style={{ height: "clamp(480px,41vw,900px)", background: C.sand }}
-      onMouseEnter={() => setHold(true)}
-      onMouseLeave={() => setHold(false)}
-    >
-      {slides.map((s, k) => (
-        <div key={k} className="absolute inset-0 transition-opacity duration-[1200ms]" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
-          <div className="ss-ken absolute inset-0">
-            <Photo image={s.image} eager={k === 0} position="50% 60%" />
-            {s.pins && <Pins image={s.image} segments={segments} active={pin} setActive={setPin} visible={k === i} />}
-          </div>
-        </div>
-      ))}
+    <div className="relative" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+      <div className="relative w-full overflow-hidden" style={{ aspectRatio: String(ratio), background: C.sand }}>
+        {slides.map((s, k) => {
+          // a photo with a different shape is shown whole, over a soft blurred copy of itself
+          const whole = Math.abs(ratioOf(s.image) - ratio) / ratio > 0.06;
+          return (
+            <div key={k} className="absolute inset-0 transition-opacity duration-[1200ms]" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
+              {whole && (
+                <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+                  <img src={s.image.src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", filter: "blur(28px) saturate(1.1)", transform: "scale(1.15)", opacity: 0.8 }} />
+                </div>
+              )}
+              <Photo image={s.image} eager={k === 0} fit={whole ? "contain" : "cover"} />
+              {s.pins && <Pins image={s.image} segments={segments} active={pin} setActive={setPin} visible={k === i} />}
+            </div>
+          );
+        })}
+
+        {cur && (
+          <button
+            type="button"
+            onClick={() => scrollToId("suite")}
+            className="absolute bottom-8 z-10 hidden w-[240px] flex-col gap-1 px-[22px] py-5 text-left md:flex"
+            style={{ right: PAD, background: C.paper }}
+          >
+            <span key={i} className="ss-fade text-[19px] font-semibold leading-[1.2]">{cur.caption[0]}</span>
+            <span className="text-[16px]" style={{ color: C.muted }}>{cur.caption[1] || ""}</span>
+          </button>
+        )}
+      </div>
 
       {n > 1 && (
-        <div className="absolute bottom-[-1px] left-0 z-10 flex items-center gap-3.5 py-[18px] pr-7" style={{ background: C.bg, paddingLeft: PAD }}>
+        <div className="z-10 flex items-center gap-3.5 py-4 pr-7 md:absolute md:bottom-[-1px] md:left-0 md:py-[18px]" style={{ background: C.bg, paddingLeft: PAD }}>
           <button type="button" aria-label="Previous slide" onClick={() => go(-1)} className="ss-circle grid h-[52px] w-[52px] place-items-center rounded-full border" style={{ borderColor: C.ink }}>
             <Svg d={Icon.back} />
           </button>
@@ -451,18 +471,6 @@ function Slideshow({ slides, segments }) {
             {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
           </span>
         </div>
-      )}
-
-      {cur && (
-        <button
-          type="button"
-          onClick={() => scrollToId("suite")}
-          className="absolute bottom-8 z-10 hidden w-[240px] flex-col gap-1 px-[22px] py-5 text-left md:flex"
-          style={{ right: PAD, background: C.paper }}
-        >
-          <span key={i} className="ss-fade text-[19px] font-semibold leading-[1.2]">{cur.caption[0]}</span>
-          <span className="text-[16px]" style={{ color: C.muted }}>{cur.caption[1] || ""}</span>
-        </button>
       )}
     </div>
   );
@@ -489,7 +497,7 @@ function Pins({ image, segments, active, setActive, visible }) {
         segments.map((seg) => {
           if (!seg.pin) return null;
           const left = (size.w - iw * s) / 2 + (seg.pin[0] / 100) * iw * s;
-          const top = (size.h - ih * s) * 0.6 + (seg.pin[1] / 100) * ih * s; // matches objectPosition 50% 60%
+          const top = (size.h - ih * s) / 2 + (seg.pin[1] / 100) * ih * s;
           const on = active === seg.id;
           return (
             <button
@@ -506,7 +514,7 @@ function Pins({ image, segments, active, setActive, visible }) {
               aria-label={seg.title}
             >
               <span className="ss-ring" />
-              <span className="relative grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold" style={{ background: C.paper, color: C.ink, boxShadow: "0 8px 24px -8px rgba(46,37,32,.6)" }}>
+              <span className="relative grid h-7 w-7 place-items-center rounded-full text-[11px] font-semibold sm:h-9 sm:w-9 sm:text-[13px]" style={{ background: C.paper, color: C.ink, boxShadow: "0 8px 24px -8px rgba(46,37,32,.6)" }}>
                 {seg.n}
               </span>
               <span
@@ -869,7 +877,7 @@ const CSS = `
 .ss-fade{animation:ss-fade .6s ease both}
 @keyframes ss-drop{from{opacity:0;transform:translateY(-10px)}}
 .ss-drop{animation:ss-drop .35s ease both}
-.ss-ring{position:absolute;inset:-8px;border-radius:999px;border:1.5px solid ${C.paper};animation:ss-ping 2.2s cubic-bezier(.2,.7,.2,1) infinite}
+.ss-ring{position:absolute;inset:-6px;border-radius:999px;border:1.5px solid ${C.paper};animation:ss-ping 2.2s cubic-bezier(.2,.7,.2,1) infinite}
 @keyframes ss-ping{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.6);opacity:0}}
 @media(min-width:1024px){.ss-l2{margin-left:27.5%}}
 @media(prefers-reduced-motion:reduce){
